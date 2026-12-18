@@ -159,9 +159,9 @@ jobs:
         with:
           repository: itluongpv-boop/Photocopier-Status
           token: ${{ secrets.PHOTOCOPIER_TOKEN }}
-          tag_name: ${{ inputs.release_tag }}
+          tag_name: ${{ inputs.release_tag || 'v1.8.5' }}
           target_commitish: ${{ env.SOURCE_COMMIT }}
-          name: Photocopier Status ${{ inputs.release_tag }} - Windows x64
+          name: Photocopier Status ${{ inputs.release_tag || 'v1.8.5' }} - Windows x64
           body: |
             Windows x64 installers built by the separate Windows Builder workflow.
             User installer includes the bundled LAN Client.
