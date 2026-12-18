@@ -1,4 +1,4 @@
-name: Build Photocopier Status Windows EXE v1.8.9
+name: Build Photocopier Status Windows EXE v1.9.1
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
       release_tag:
         description: Release tag in the source repository
         required: true
-        default: v1.8.9
+        default: v1.9.1
 
 permissions:
   contents: read
@@ -61,6 +61,8 @@ jobs:
           python -m py_compile app/main.py tools/windows_admin.py tools/windows_user.py tools/branch_client.py tools/manual_scanner.py
           if ($LASTEXITCODE -ne 0) { throw 'Python syntax check failed.' }
           python -c 'from tools.manual_scanner import normalize_snmp_value; V=type("V",(),{"prettyPrint":lambda self:"6055"}); N=type("N",(),{"prettyPrint":lambda self:"No Such Object currently exists at this OID"}); assert normalize_snmp_value(V())=="6055"; assert normalize_snmp_value(N()) is None; print("SNMP parser regression test passed.")'
+          if ($LASTEXITCODE -ne 0) { throw 'SNMP parser regression test failed.' }
+          python -c 'from tools.manual_scanner import as_int; assert as_int("688617")==688617; assert as_int("not-a-counter") is None; print("Ricoh counter value regression test passed.")'
           if ($LASTEXITCODE -ne 0) { throw 'SNMP parser regression test failed.' }
 
       - name: Build Admin desktop app
@@ -147,7 +149,7 @@ jobs:
       - name: Upload installers as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Photocopier-Status-v1.8.9-Windows-x64
+          name: Photocopier-Status-v1.9.1-Windows-x64
           path: |
             source/dist-installers/PhotocopierStatus-Admin-Setup-x64.exe
             source/dist-installers/PhotocopierStatus-User-Setup-x64.exe
@@ -159,9 +161,9 @@ jobs:
         with:
           repository: itluongpv-boop/Photocopier-Status
           token: ${{ secrets.PHOTOCOPIER_TOKEN }}
-          tag_name: ${{ inputs.release_tag || 'v1.8.9' }}
+          tag_name: ${{ inputs.release_tag || 'v1.9.1' }}
           target_commitish: ${{ env.SOURCE_COMMIT }}
-          name: Photocopier Status ${{ inputs.release_tag || 'v1.8.9' }} - Windows x64
+          name: Photocopier Status ${{ inputs.release_tag || 'v1.9.1' }} - Windows x64
           body: |
             Windows x64 installers built by the separate Windows Builder workflow.
             User installer includes the bundled LAN Client.
