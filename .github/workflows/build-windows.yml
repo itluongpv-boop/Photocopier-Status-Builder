@@ -1,4 +1,4 @@
-name: Build Photocopier Status Windows EXE v1.9.1
+name: Build Photocopier Status Windows EXE v1.9.2
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
       release_tag:
         description: Release tag in the source repository
         required: true
-        default: v1.9.1
+        default: v1.9.2
 
 permissions:
   contents: read
@@ -149,7 +149,7 @@ jobs:
       - name: Upload installers as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Photocopier-Status-v1.9.1-Windows-x64
+          name: Photocopier-Status-v1.9.2-Windows-x64
           path: |
             source/dist-installers/PhotocopierStatus-Admin-Setup-x64.exe
             source/dist-installers/PhotocopierStatus-User-Setup-x64.exe
@@ -161,9 +161,9 @@ jobs:
         with:
           repository: itluongpv-boop/Photocopier-Status
           token: ${{ secrets.PHOTOCOPIER_TOKEN }}
-          tag_name: ${{ inputs.release_tag || 'v1.9.1' }}
+          tag_name: ${{ inputs.release_tag || 'v1.9.2' }}
           target_commitish: ${{ env.SOURCE_COMMIT }}
-          name: Photocopier Status ${{ inputs.release_tag || 'v1.9.1' }} - Windows x64
+          name: Photocopier Status ${{ inputs.release_tag || 'v1.9.2' }} - Windows x64
           body: |
             Windows x64 installers built by the separate Windows Builder workflow.
             User installer includes the bundled LAN Client.
