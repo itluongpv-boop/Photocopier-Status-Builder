@@ -1,0 +1,168 @@
+name: Build Photocopier Status Windows EXE v1.8.4
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Release tag in the source repository
+        required: true
+        default: v1.8.4
+
+permissions:
+  contents: read
+
+concurrency:
+  group: photocopier-status-windows-builder
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Checkout builder
+        uses: actions/checkout@v4
+
+      - name: Checkout private Photocopier Status source
+        uses: actions/checkout@v4
+        with:
+          repository: itluongpv-boop/Photocopier-Status
+          ref: web-test-v1.6
+          token: ${{ secrets.PHOTOCOPIER_TOKEN }}
+          path: source
+
+      - name: Verify source and build inputs
+        shell: pwsh
+        run: |
+          if (-not (Test-Path 'source/requirements-windows.txt')) { throw 'Missing source/requirements-windows.txt' }
+          if (-not (Test-Path 'source/installers/admin/PhotocopierAdmin.iss')) { throw 'Missing Admin Inno Setup script' }
+          if (-not (Test-Path 'source/installers/user/PhotocopierUser.iss')) { throw 'Missing User Inno Setup script' }
+          if (-not (Test-Path 'source/tools/manual_scanner.py')) { throw 'Missing SNMP scanner source' }
+          "SOURCE_COMMIT=$((git -C source rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install build dependencies
+        working-directory: source
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements-windows.txt
+
+      - name: Syntax and SNMP parser regression tests
+        working-directory: source
+        shell: pwsh
+        run: |
+          python -m py_compile app/main.py tools/windows_admin.py tools/windows_user.py tools/branch_client.py tools/manual_scanner.py
+          if ($LASTEXITCODE -ne 0) { throw 'Python syntax check failed.' }
+          python -c 'from tools.manual_scanner import normalize_snmp_value; V=type("V",(),{"prettyPrint":lambda self:"6055"}); N=type("N",(),{"prettyPrint":lambda self:"No Such Object currently exists at this OID"}); assert normalize_snmp_value(V())=="6055"; assert normalize_snmp_value(N()) is None; print("SNMP parser regression test passed.")'
+          if ($LASTEXITCODE -ne 0) { throw 'SNMP parser regression test failed.' }
+
+      - name: Build Admin desktop app
+        working-directory: source
+        run: pyinstaller --noconfirm --clean --onedir --windowed --name PhotocopierAdmin --collect-all webview tools/windows_admin.py
+
+      - name: Build User desktop app
+        working-directory: source
+        run: pyinstaller --noconfirm --clean --onedir --windowed --name PhotocopierUser --collect-all webview tools/windows_user.py
+
+      - name: Build bundled LAN Client
+        working-directory: source
+        run: pyinstaller --noconfirm --clean --onefile --console --name PhotocopierLANClient --paths . --hidden-import tools --hidden-import tools.manual_scanner --collect-all pysnmp --collect-all fastapi --collect-all uvicorn --collect-all httpx --collect-all pydantic tools/branch_client.py
+
+      - name: Smoke test bundled LAN Client and legacy config migration
+        working-directory: source
+        shell: pwsh
+        run: |
+          $env:CLIENT_STATUS_PORT = '8767'
+          $LegacyConfig = Join-Path $env:TEMP 'photocopier-legacy-client-config.json'
+          Remove-Item $LegacyConfig -ErrorAction SilentlyContinue
+          $env:PHOTOCOPIER_CLIENT_CONFIG = $LegacyConfig
+          $Client = Start-Process -FilePath 'dist/PhotocopierLANClient.exe' -PassThru -WindowStyle Hidden -RedirectStandardOutput 'lan-client-smoke.log' -RedirectStandardError 'lan-client-smoke-error.log'
+          try {
+            $Ready = $false
+            for ($i = 0; $i -lt 60; $i++) {
+              if ($Client.HasExited) { throw "LAN Client exited early with code $($Client.ExitCode)." }
+              try {
+                $Status = Invoke-RestMethod 'http://127.0.0.1:8767/api/status' -TimeoutSec 2
+                $Config = Invoke-RestMethod 'http://127.0.0.1:8767/api/config' -TimeoutSec 2
+                if ($null -ne $Status.running -and $Config.interval_seconds -eq 300 -and $Config.paired -eq $false) { $Ready = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $Ready) { throw 'LAN Client startup/API smoke test failed.' }
+            @{
+              api_url = 'https://example.invalid'
+              site_id = 'legacy-smoke-site'
+              site_token = 'legacy-smoke-token'
+              interval_seconds = 300
+            } | ConvertTo-Json | Set-Content -Path $LegacyConfig -Encoding utf8
+            $Migrated = $false
+            for ($i = 0; $i -lt 15; $i++) {
+              try {
+                $Legacy = Invoke-RestMethod 'http://127.0.0.1:8767/api/config' -TimeoutSec 2
+                if ($Legacy.paired -eq $true -and $Legacy.device_count -eq 0) { $Migrated = $true; break }
+              } catch {}
+              Start-Sleep -Seconds 1
+            }
+            if (-not $Migrated) { throw 'Legacy config migration failed.' }
+            $Saved = Get-Content -Path $LegacyConfig -Raw | ConvertFrom-Json
+            if ($null -eq $Saved.devices -or $Saved.devices.Count -ne 0) { throw 'Legacy migration did not persist devices: [].' }
+            Write-Host 'LAN Client API and legacy config migration smoke tests passed.'
+          } finally {
+            if (-not $Client.HasExited) { Stop-Process -Id $Client.Id -Force }
+          }
+
+      - name: Download WebView2 Runtime bootstrapper
+        working-directory: source
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-installers | Out-Null
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile 'dist-installers/MicrosoftEdgeWebView2Setup.exe'
+          if ((Get-Item 'dist-installers/MicrosoftEdgeWebView2Setup.exe').Length -lt 100000) { throw 'WebView2 bootstrapper download is invalid.' }
+
+      - name: Install Inno Setup
+        run: choco install innosetup --yes --no-progress
+
+      - name: Compile installers
+        working-directory: source
+        shell: pwsh
+        run: |
+          $Compiler = Join-Path ${env:ProgramFiles(x86)} 'Inno Setup 6\ISCC.exe'
+          if (-not (Test-Path $Compiler)) { throw 'Inno Setup compiler not found.' }
+          & $Compiler 'installers/admin/PhotocopierAdmin.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'Admin installer compilation failed.' }
+          & $Compiler 'installers/user/PhotocopierUser.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'User installer compilation failed.' }
+          $Files = Get-ChildItem dist-installers -Filter 'PhotocopierStatus-*-Setup-x64.exe'
+          if ($Files.Count -ne 2) { throw "Expected exactly two installers, got $($Files.Count)." }
+          if (-not (Test-Path 'dist/PhotocopierLANClient.exe')) { throw 'Bundled LAN Client executable missing.' }
+          $Files | ForEach-Object { Write-Host "$($_.Name): $($_.Length) bytes" }
+
+      - name: Upload installers as workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Photocopier-Status-v1.8.4-Windows-x64
+          path: |
+            source/dist-installers/PhotocopierStatus-Admin-Setup-x64.exe
+            source/dist-installers/PhotocopierStatus-User-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish release to private source repository
+        uses: softprops/action-gh-release@v2
+        with:
+          repository: itluongpv-boop/Photocopier-Status
+          token: ${{ secrets.PHOTOCOPIER_TOKEN }}
+          tag_name: ${{ inputs.release_tag }}
+          target_commitish: ${{ env.SOURCE_COMMIT }}
+          name: Photocopier Status ${{ inputs.release_tag }} - Windows x64
+          body: |
+            Windows x64 installers built by the separate Windows Builder workflow.
+            User installer includes the bundled LAN Client.
+          files: |
+            source/dist-installers/PhotocopierStatus-Admin-Setup-x64.exe
+            source/dist-installers/PhotocopierStatus-User-Setup-x64.exe
+          fail_on_unmatched_files: true
