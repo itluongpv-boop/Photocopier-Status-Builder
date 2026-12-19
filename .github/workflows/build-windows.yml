@@ -204,3 +204,4 @@ jobs:
             source/dist-installers/PhotocopierStatus-User-Setup-x64.exe
             source/dist-installers/Photocopier-Status-v2.0.4-Windows-x64.zip
           fail_on_unmatched_files: true
+
