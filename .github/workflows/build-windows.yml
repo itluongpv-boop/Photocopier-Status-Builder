@@ -38,6 +38,7 @@ jobs:
         shell: pwsh
         run: |
           if (-not (Test-Path 'source/assets/photocopier-jh-logo.ico')) { throw 'JH application icon asset is missing.' }
+          if ((Get-Item 'source/assets/photocopier-jh-logo.ico').Length -lt 1000) { throw 'JH icon asset is unexpectedly small.' }
           if (-not (Test-Path 'source/requirements-windows.txt')) { throw 'Missing source/requirements-windows.txt' }
           if (-not (Test-Path 'source/installers/admin/PhotocopierAdmin.iss')) { throw 'Missing Admin Inno Setup script' }
           if (-not (Test-Path 'source/installers/user/PhotocopierUser.iss')) { throw 'Missing User Inno Setup script' }
