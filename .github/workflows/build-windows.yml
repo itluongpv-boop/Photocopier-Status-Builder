@@ -1,4 +1,4 @@
-name: Build Photocopier Status Windows EXE v2.0.2
+name: Build Photocopier Status Windows EXE v2.0.3
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
       release_tag:
         description: Release tag in the source repository
         required: true
-        default: v2.0.2
+        default: v2.0.3
 
 permissions:
   contents: read
@@ -37,12 +37,13 @@ jobs:
       - name: Verify source and build inputs
         shell: pwsh
         run: |
+          if (-not (Test-Path 'source/assets/photocopier-jh-logo.ico')) { throw 'JH application icon asset is missing.' }
           if (-not (Test-Path 'source/requirements-windows.txt')) { throw 'Missing source/requirements-windows.txt' }
           if (-not (Test-Path 'source/installers/admin/PhotocopierAdmin.iss')) { throw 'Missing Admin Inno Setup script' }
           if (-not (Test-Path 'source/installers/user/PhotocopierUser.iss')) { throw 'Missing User Inno Setup script' }
           if (-not (Test-Path 'source/tools/manual_scanner.py')) { throw 'Missing SNMP scanner source' }
           $MainSource = Get-Content 'source/app/main.py' -Raw
-          if ($MainSource -notmatch 'APP_VERSION = "2\.0\.2"') { throw 'Expected Photocopier Status v2.0.2 source.' }
+          if ($MainSource -notmatch 'APP_VERSION = "2\.0\.3"') { throw 'Expected Photocopier Status v2.0.3 source.' }
           if ($MainSource -notmatch 'recent_positive') { throw 'Cross-subnet online-preservation fix is missing.' }
           $UserInstaller = Get-Content 'source/installers/user/PhotocopierUser.iss' -Raw
           if ($UserInstaller -notmatch 'Photocopier Status LAN Client') { throw 'Background LAN Client scheduled task is missing.' }
@@ -76,11 +77,11 @@ jobs:
 
       - name: Build Admin desktop app
         working-directory: source
-        run: pyinstaller --noconfirm --clean --onedir --windowed --name PhotocopierAdmin --collect-all webview tools/windows_admin.py
+        run: pyinstaller --noconfirm --clean --onedir --windowed --icon assets/photocopier-jh-logo.ico --name PhotocopierAdmin --collect-all webview tools/windows_admin.py
 
       - name: Build User desktop app
         working-directory: source
-        run: pyinstaller --noconfirm --clean --onedir --windowed --name PhotocopierUser --collect-all webview tools/windows_user.py
+        run: pyinstaller --noconfirm --clean --onedir --windowed --icon assets/photocopier-jh-logo.ico --name PhotocopierUser --collect-all webview tools/windows_user.py
 
       - name: Build bundled LAN Client
         working-directory: source
@@ -159,21 +160,21 @@ jobs:
         shell: pwsh
         working-directory: source
         run: |
-          Compress-Archive -Path 'dist-installers/PhotocopierStatus-Admin-Setup-x64.exe','dist-installers/PhotocopierStatus-User-Setup-x64.exe' -DestinationPath 'dist-installers/Photocopier-Status-v2.0.2-Windows-x64.zip' -CompressionLevel Optimal
-          if ((Get-Item 'dist-installers/Photocopier-Status-v2.0.2-Windows-x64.zip').Length -lt 1000000) { throw 'Combined ZIP archive is unexpectedly small.' }
+          Compress-Archive -Path 'dist-installers/PhotocopierStatus-Admin-Setup-x64.exe','dist-installers/PhotocopierStatus-User-Setup-x64.exe' -DestinationPath 'dist-installers/Photocopier-Status-v2.0.3-Windows-x64.zip' -CompressionLevel Optimal
+          if ((Get-Item 'dist-installers/Photocopier-Status-v2.0.3-Windows-x64.zip').Length -lt 1000000) { throw 'Combined ZIP archive is unexpectedly small.' }
 
       - name: Upload ZIP as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Photocopier-Status-v2.0.2-Windows-x64-ZIP
-          path: source/dist-installers/Photocopier-Status-v2.0.2-Windows-x64.zip
+          name: Photocopier-Status-v2.0.3-Windows-x64-ZIP
+          path: source/dist-installers/Photocopier-Status-v2.0.3-Windows-x64.zip
           if-no-files-found: error
           retention-days: 14
 
       - name: Upload installers as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Photocopier-Status-v2.0.2-Windows-x64
+          name: Photocopier-Status-v2.0.3-Windows-x64
           path: |
             source/dist-installers/PhotocopierStatus-Admin-Setup-x64.exe
             source/dist-installers/PhotocopierStatus-User-Setup-x64.exe
@@ -185,14 +186,14 @@ jobs:
         with:
           repository: itluongpv-boop/Photocopier-Status
           token: ${{ secrets.PHOTOCOPIER_TOKEN }}
-          tag_name: ${{ inputs.release_tag || 'v2.0.2' }}
+          tag_name: ${{ inputs.release_tag || 'v2.0.3' }}
           target_commitish: ${{ env.SOURCE_COMMIT }}
-          name: Photocopier Status ${{ inputs.release_tag || 'v2.0.2' }} - Windows x64
+          name: Photocopier Status ${{ inputs.release_tag || 'v2.0.3' }} - Windows x64
           body: |
             Windows x64 installers built by the separate Windows Builder workflow.
             User installer includes the bundled LAN Client.
           files: |
             source/dist-installers/PhotocopierStatus-Admin-Setup-x64.exe
             source/dist-installers/PhotocopierStatus-User-Setup-x64.exe
-            source/dist-installers/Photocopier-Status-v2.0.2-Windows-x64.zip
+            source/dist-installers/Photocopier-Status-v2.0.3-Windows-x64.zip
           fail_on_unmatched_files: true
