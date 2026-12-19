@@ -155,6 +155,21 @@ jobs:
           if (-not (Test-Path 'dist/PhotocopierLANClient.exe')) { throw 'Bundled LAN Client executable missing.' }
           $Files | ForEach-Object { Write-Host "$($_.Name): $($_.Length) bytes" }
 
+      - name: Package installers into ZIP
+        shell: pwsh
+        working-directory: source
+        run: |
+          Compress-Archive -Path 'dist-installers/PhotocopierStatus-Admin-Setup-x64.exe','dist-installers/PhotocopierStatus-User-Setup-x64.exe' -DestinationPath 'dist-installers/Photocopier-Status-v2.0.1-Windows-x64.zip' -CompressionLevel Optimal
+          if ((Get-Item 'dist-installers/Photocopier-Status-v2.0.1-Windows-x64.zip').Length -lt 1000000) { throw 'Combined ZIP archive is unexpectedly small.' }
+
+      - name: Upload ZIP as workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Photocopier-Status-v2.0.1-Windows-x64-ZIP
+          path: source/dist-installers/Photocopier-Status-v2.0.1-Windows-x64.zip
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Upload installers as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
@@ -179,4 +194,5 @@ jobs:
           files: |
             source/dist-installers/PhotocopierStatus-Admin-Setup-x64.exe
             source/dist-installers/PhotocopierStatus-User-Setup-x64.exe
+            source/dist-installers/Photocopier-Status-v2.0.1-Windows-x64.zip
           fail_on_unmatched_files: true
