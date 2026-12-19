@@ -42,7 +42,7 @@ jobs:
           if (-not (Test-Path 'source/installers/user/PhotocopierUser.iss')) { throw 'Missing User Inno Setup script' }
           if (-not (Test-Path 'source/tools/manual_scanner.py')) { throw 'Missing SNMP scanner source' }
           $MainSource = Get-Content 'source/app/main.py' -Raw
-          if ($MainSource -notmatch 'APP_VERSION = "1\.9\.9"') { throw 'Expected Photocopier Status v1.9.10 source.' }
+          if ($MainSource -notmatch 'APP_VERSION = "1\.9\.10"') { throw 'Expected Photocopier Status v1.9.10 source.' }
           if ($MainSource -notmatch 'recent_positive') { throw 'Cross-subnet online-preservation fix is missing.' }
           $UserInstaller = Get-Content 'source/installers/user/PhotocopierUser.iss' -Raw
           if ($UserInstaller -notmatch 'Photocopier Status LAN Client') { throw 'Background LAN Client scheduled task is missing.' }
