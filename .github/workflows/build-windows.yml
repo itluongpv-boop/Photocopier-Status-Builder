@@ -115,7 +115,7 @@ jobs:
               try {
                 $Status = Invoke-RestMethod 'http://127.0.0.1:8767/api/status' -TimeoutSec 2
                 $Config = Invoke-RestMethod 'http://127.0.0.1:8767/api/config' -TimeoutSec 2
-                if ($null -ne $Status.running -and $Config.interval_seconds -eq 300 -and $Config.paired -eq $false) { $Ready = $true; break }
+                if ($null -ne $Status.running -and $Config.interval_seconds -eq 60 -and $Config.paired -eq $false) { $Ready = $true; break }
               } catch {}
               Start-Sleep -Seconds 1
             }
