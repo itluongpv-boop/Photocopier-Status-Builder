@@ -41,6 +41,9 @@ jobs:
           if (-not (Test-Path 'source/installers/admin/PhotocopierAdmin.iss')) { throw 'Missing Admin Inno Setup script' }
           if (-not (Test-Path 'source/installers/user/PhotocopierUser.iss')) { throw 'Missing User Inno Setup script' }
           if (-not (Test-Path 'source/tools/manual_scanner.py')) { throw 'Missing SNMP scanner source' }
+          $MainSource = Get-Content 'source/app/main.py' -Raw
+          if ($MainSource -notmatch 'APP_VERSION = "1\.9\.8"') { throw 'Expected Photocopier Status v1.9.8 source.' }
+          if ($MainSource -notmatch 'recent_positive') { throw 'Cross-subnet online-preservation fix is missing.' }
           "SOURCE_COMMIT=$((git -C source rev-parse HEAD).Trim())" >> $env:GITHUB_ENV
 
       - name: Set up Python
