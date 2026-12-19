@@ -1,4 +1,4 @@
-name: Build Photocopier Status Windows EXE v1.9.10
+name: Build Photocopier Status Windows EXE v2.0.1
 
 on:
   push:
@@ -9,7 +9,7 @@ on:
       release_tag:
         description: Release tag in the source repository
         required: true
-        default: v1.9.10
+        default: v2.0.1
 
 permissions:
   contents: read
@@ -42,7 +42,7 @@ jobs:
           if (-not (Test-Path 'source/installers/user/PhotocopierUser.iss')) { throw 'Missing User Inno Setup script' }
           if (-not (Test-Path 'source/tools/manual_scanner.py')) { throw 'Missing SNMP scanner source' }
           $MainSource = Get-Content 'source/app/main.py' -Raw
-          if ($MainSource -notmatch 'APP_VERSION = "1\.9\.10"') { throw 'Expected Photocopier Status v1.9.10 source.' }
+          if ($MainSource -notmatch 'APP_VERSION = "2\.0\.1"') { throw 'Expected Photocopier Status v2.0.1 source.' }
           if ($MainSource -notmatch 'recent_positive') { throw 'Cross-subnet online-preservation fix is missing.' }
           $UserInstaller = Get-Content 'source/installers/user/PhotocopierUser.iss' -Raw
           if ($UserInstaller -notmatch 'Photocopier Status LAN Client') { throw 'Background LAN Client scheduled task is missing.' }
@@ -158,7 +158,7 @@ jobs:
       - name: Upload installers as workflow artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Photocopier-Status-v1.9.10-Windows-x64
+          name: Photocopier-Status-v2.0.1-Windows-x64
           path: |
             source/dist-installers/PhotocopierStatus-Admin-Setup-x64.exe
             source/dist-installers/PhotocopierStatus-User-Setup-x64.exe
@@ -170,9 +170,9 @@ jobs:
         with:
           repository: itluongpv-boop/Photocopier-Status
           token: ${{ secrets.PHOTOCOPIER_TOKEN }}
-          tag_name: ${{ inputs.release_tag || 'v1.9.10' }}
+          tag_name: ${{ inputs.release_tag || 'v2.0.1' }}
           target_commitish: ${{ env.SOURCE_COMMIT }}
-          name: Photocopier Status ${{ inputs.release_tag || 'v1.9.10' }} - Windows x64
+          name: Photocopier Status ${{ inputs.release_tag || 'v2.0.1' }} - Windows x64
           body: |
             Windows x64 installers built by the separate Windows Builder workflow.
             User installer includes the bundled LAN Client.
